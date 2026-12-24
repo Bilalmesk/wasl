@@ -15,8 +15,9 @@ const STR = {
     havecode: 'Have a code?', incode: 'Code',
     foot: 'Nothing to install. No account. The relay never sees the text.',
     notfound: 'Nothing under that code. It may have expired, or a character is off.',
-    toobig: 'Too long for a code. Use the link instead.',
     relayfail: 'The relay did not answer. Try again.',
+    relaydown: 'The relay did not answer, so this is a link instead.',
+    toobig: 'Too long for a code, so this is a link instead.',
     broken: 'This link is incomplete or broken.',
     scanning: 'Scan with your phone camera',
     qr: 'QR', qrbig: 'Too long for a QR code. Use the code instead.',
@@ -34,8 +35,9 @@ const STR = {
     havecode: 'عندك رمز؟', incode: 'الرمز',
     foot: 'لا شيء تثبّته، ولا حساب. الوسيط لا يرى النص.',
     notfound: 'لا يوجد نص بهذا الرمز. ربما انتهت مدته أو في الرمز حرف خطأ.',
-    toobig: 'النص أطول من أن يسع في رمز. استخدم الرابط.',
     relayfail: 'لم يستجب الوسيط. حاول مرة أخرى.',
+    relaydown: 'لم يستجب الوسيط، فهذا رابط بدلاً من الرمز.',
+    toobig: 'النص أطول من أن يسع في رمز، فهذا رابط بدلاً منه.',
     broken: 'هذا الرابط ناقص أو تالف.',
     scanning: 'امسح الرمز بكاميرا الهاتف',
     qr: 'رمز QR', qrbig: 'النص أطول من أن يسع في رمز QR. استخدم الرمز.',
@@ -45,7 +47,7 @@ const STR = {
 };
 
 const QR_MAX = 2953;
-const state = { lang: 'en', code: '', link: '', qr: '' };
+const state = { lang: 'en', code: '', link: '', qr: '', note: '' };
 const t = () => STR[state.lang];
 
 /* ---------- language ---------- */
@@ -80,6 +82,8 @@ function applyLang(lang) {
   $('incodelabel').textContent = s.havecode;
   $('foot').textContent = s.foot;
   $('lang').textContent = s.lang;
+  $('linkhint').textContent = state.note ? s[state.note] : '';
+  $('linkhint').hidden = !state.note;
   try { localStorage.setItem('wasl.lang', lang); } catch (e) {}
   updateMeta();
 }
@@ -187,20 +191,24 @@ async function makeCode() {
     $('linkpanel').hidden = true;
     $('getcode').textContent = t().getcode;
   } catch (e) {
+    // never a dead end: fall back to the link and say why in one line
+    await makeLink(e && e.code === 'TOO_LONG' ? 'toobig' : 'relaydown');
     $('getcode').textContent = t().getcode;
-    status(e && e.code === 'TOO_LONG' ? t().toobig : t().relayfail);
   } finally {
     $('getcode').disabled = !$('text').value;
   }
 }
 
-async function makeLink() {
+async function makeLink(note) {
   const text = $('text').value;
   if (!text) return;
   const link = base() + '#' + (await encode(text));
   state.link = link;
   state.qr = link;
+  state.note = note || '';
   $('link').value = link;
+  $('linkhint').textContent = state.note ? t()[state.note] : '';
+  $('linkhint').hidden = !state.note;
   $('linkpanel').hidden = false;
   $('codepanel').hidden = true;
 }
