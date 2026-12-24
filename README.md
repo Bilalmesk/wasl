@@ -21,6 +21,10 @@ Type or paste on one device, get six characters, type them on the other device. 
 
 The code works for 12 hours, then it is gone from the relay.
 
+## On the phone
+
+Open the link once and add it to the home screen: in Chrome, the menu, then **Install app** or **Add to Home screen**; on an iPhone, Share, then **Add to Home Screen**. It then opens full screen with no address bar, and the shell stays on the device so it opens instantly and still opens with no connection.
+
 ## Why a code and not a link
 
 The things people need to move between their own devices are usually long URLs, and URLs are case sensitive. Typing one on a phone is not possible. Sending a link to yourself needs a chat app on both devices and a reason to trust it. Six characters from a small alphabet can be typed, read out loud, or copied by eye from a screen.
@@ -105,6 +109,8 @@ node test/relay-roundtrip.mjs   # live round trip through the relay
 | `wasl.js` | the interface |
 | `codec.js` | text to URL fragment and back |
 | `relay.js` | codes, key derivation, the relay |
+| `sw.js` | keeps the shell on the device so it opens instantly, and offline |
+| `icons/` | home screen icons |
 | `worker/` | optional self hosted relay |
 | `vendor/qrcode.js` | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase, MIT, loaded only when you press QR |
 
