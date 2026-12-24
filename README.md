@@ -17,6 +17,8 @@ Type or paste on one device, get six characters, type them on the other device. 
 
 **PC to phone with no typing at all:** press **QR** next to the code, point the phone camera at the screen, the page opens with the text already there.
 
+![the other device](docs/screenshot-read.png)
+
 The code works for 12 hours, then it is gone from the relay.
 
 ## Why a code and not a link
