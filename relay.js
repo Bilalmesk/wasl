@@ -107,14 +107,21 @@ export async function get(code) {
 
   let text = null;
   let last = 0;
-  for (const relay of RELAYS) {
-    try {
-      const r = await fetch(relay + '/' + TOPIC + code + '/json?poll=1&since=all', { cache: 'no-store' });
-      if (r.ok) { text = await r.text(); break; }
-      last = r.status;
-    } catch (e) {
-      last = 'network';
+  // the relay caches an empty answer if it is asked a moment too early, so ask
+  // again with a different URL and give propagation a few seconds
+  for (let attempt = 0; attempt < 5 && !text; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 600));
+    for (const relay of RELAYS) {
+      try {
+        const url = relay + '/' + TOPIC + code + '/json?poll=1&since=all&_=' + Date.now() + attempt;
+        const r = await fetch(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } });
+        if (r.ok) { text = await r.text(); break; }
+        last = r.status;
+      } catch (e) {
+        last = 'network';
+      }
     }
+    if (text) break;
   }
   if (text === null) throw new Error('relay error (' + last + ')');
   const msgs = text
