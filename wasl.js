@@ -3,6 +3,10 @@ import { put, get, ALPHABET, CODE_LEN } from './relay.js';
 
 const $ = (id) => document.getElementById(id);
 
+/* The Arabic strings below were read and approved by Bilal on 24 Dec 2026,
+   the judgement calls included: «الوسيط» for relay, «عندك رمز؟» colloquial,
+   and «أنشئ رمزاً». These are the app's words now. Change one only when he
+   asks for it. */
 const STR = {
   en: {
     lang: 'العربية', htmlLang: 'en', dir: 'ltr',
