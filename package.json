@@ -1,0 +1,23 @@
+{
+  "name": "wasl",
+  "version": "1.0.0",
+  "description": "A code that carries the text between two devices.",
+  "scripts": {
+    "test": "node test/run.mjs && node test/worker.mjs"
+  },
+  "keywords": [
+    "share",
+    "clipboard",
+    "qr",
+    "static"
+  ],
+  "author": "Bilal Meskine",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "jsqr": "^1.4.0",
+    "puppeteer-core": "^26.3.0",
+    "qrcode-generator": "^2.0.4"
+  }
+}

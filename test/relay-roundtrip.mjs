@@ -1,0 +1,11 @@
+import { put, get, newCode } from '../relay.js';
+const text = 'https://example.com/a/very/long/case-sensitive/URL?token=AbC123XyZ&id=99\nsecond line, عربي too';
+const t0 = Date.now();
+const code = await put(text);
+const t1 = Date.now();
+const back = await get(code);
+const t2 = Date.now();
+console.log('code', code, '| put', t1 - t0, 'ms | get', t2 - t1, 'ms');
+console.log(back === text ? 'ROUNDTRIP OK' : 'MISMATCH: ' + JSON.stringify(back));
+const miss = await get('ZZZZZZ');
+console.log('unknown code ->', miss === null ? 'null (ok)' : JSON.stringify(miss));

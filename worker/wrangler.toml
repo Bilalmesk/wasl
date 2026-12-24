@@ -1,0 +1,9 @@
+name = "wasl"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+# create the namespace once, then paste its id here:
+#   npx wrangler kv namespace create WASL
+[[kv_namespaces]]
+binding = "WASL"
+id = "PASTE_NAMESPACE_ID"
