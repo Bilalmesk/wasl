@@ -29,7 +29,11 @@
   </header>
 
   <section id="write" hidden>
-    <textarea id="text" dir="auto" autofocus spellcheck="false" placeholder=""></textarea>
+    <label for="text" class="field-title">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+      <span id="sendlabel"></span>
+    </label>
+    <textarea id="text" dir="auto" spellcheck="false" placeholder=""></textarea>
     <div class="image-tools">
       <button id="attach-image" class="ghost" type="button"></button>
       <input id="image-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
@@ -70,11 +74,15 @@
     </div>
 
     <div class="enter">
-      <label for="incode" id="incodelabel"></label>
+      <label for="incode" class="field-title">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+        <span id="incodelabel"></span>
+      </label>
       <form id="codeform" autocomplete="off">
-        <input id="incode" dir="ltr" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="24" aria-label="Code">
-        <button class="ghost" type="submit" id="openbtn"></button>
+        <input id="incode" dir="ltr" inputmode="text" enterkeyhint="go" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="incodehint">
+        <button class="primary" type="submit" id="openbtn"></button>
       </form>
+      <p class="hint" id="incodehint" role="status"></p>
     </div>
   </section>
 
