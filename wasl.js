@@ -17,7 +17,9 @@ const STR = {
     getlink: 'Link', copylink: 'Copy link', copycode: 'Copy', copytext: 'Copy text',
     copied: 'Copied', open: 'Open', newtext: 'New', close: 'Close',
     codehint: 'Type this on the other device. It lasts 12 hours, then it is gone.',
-    havecode: 'Have a code?', incode: 'Code',
+    send: 'Send text or an image',
+    havecode: 'Have a code?', incode: 'Enter or paste code',
+    codeFormat: '6 characters for text · 18 for images',
     foot: 'Nothing to install. No account. Share codes only with the intended recipient.',
     notfound: 'Nothing under that code. It may have expired, or a character is off.',
     relayfail: 'The relay did not answer. Try again.',
@@ -37,7 +39,9 @@ const STR = {
     getlink: 'رابط', copylink: 'نسخ الرابط', copycode: 'نسخ', copytext: 'نسخ النص',
     copied: 'تم النسخ', open: 'افتح', newtext: 'نص جديد', close: 'إغلاق',
     codehint: 'اكتب هذا الرمز على الجهاز الآخر. يبقى 12 ساعة ثم يزول.',
-    havecode: 'عندك رمز؟', incode: 'الرمز',
+    send: 'أرسل نصاً أو صورة',
+    havecode: 'عندك رمز؟', incode: 'اكتب الرمز أو ألصقه',
+    codeFormat: '٦ أحرف للنص · ١٨ حرفاً للصورة',
     foot: 'لا شيء تثبّته، ولا حساب. شارك الرمز مع المستلِم المقصود فقط.',
     notfound: 'لا يوجد نص بهذا الرمز. ربما انتهت مدته أو في الرمز حرف خطأ.',
     relayfail: 'لم يستجب الوسيط. حاول مرة أخرى.',
@@ -51,7 +55,7 @@ const STR = {
   },
 };
 
-Object.assign(STR.en, {attach:'Add image', remove:'Remove image', tip:'PNG, JPEG, GIF or WebP · up to 2 MiB', download:'Download image', preparing:'Checking image…', sending:'Encrypting and sending…', receiving:'Opening image…', imageHint:'Type these 18 characters on your other device. The image expires within 3 hours.', size:'Choose one image up to 2 MiB.', type:'Choose a valid PNG, JPEG, GIF or WebP image.', captionSize:'Shorten the caption to 16 KiB or less.', quota:'The relay’s file or traffic limit was reached. Try a smaller image or try later.', imageError:'Image transfer failed. Check your connection and try again.', imageGone:'Image unavailable or expired. Ask the sender for a new code.', invalidCode:'Enter a 6-character text code or a 18-character image code.', one:'Choose just one image at a time.'});
+Object.assign(STR.en, {attach:'Add image', remove:'Remove image', tip:'PNG, JPEG, GIF or WebP · up to 2 MiB', download:'Download image', preparing:'Checking image…', sending:'Encrypting and sending…', receiving:'Opening image…', imageHint:'Type these 18 characters on your other device. The image expires within 3 hours.', size:'Choose one image up to 2 MiB.', type:'Choose a valid PNG, JPEG, GIF or WebP image.', captionSize:'Shorten the caption to 16 KiB or less.', quota:'The relay’s file or traffic limit was reached. Try a smaller image or try later.', imageError:'Image transfer failed. Check your connection and try again.', imageGone:'Image unavailable or expired. Ask the sender for a new code.', invalidCode:'Enter a 6-character text code or an 18-character image code.', one:'Choose just one image at a time.'});
 Object.assign(STR.ar, {attach:'إضافة صورة', remove:'إزالة الصورة', tip:'PNG أو JPEG أو GIF أو WebP · حتى ٢ ميبيبايت', download:'تنزيل الصورة', preparing:'جارٍ فحص الصورة…', sending:'جارٍ التشفير والإرسال…', receiving:'جارٍ فتح الصورة…', imageHint:'اكتب هذه الأحرف الثمانية عشر على الجهاز الآخر. تنتهي صلاحية الصورة خلال ثلاث ساعات.', size:'اختر صورة واحدة لا يتجاوز حجمها ٢ ميبيبايت.', type:'اختر صورة صالحة بصيغة PNG أو JPEG أو GIF أو WebP.', captionSize:'اختصر النص المرافق إلى ١٦ كيبيبايت أو أقل.', quota:'تم بلوغ حد حجم الملفات أو الاستخدام في الوسيط. جرّب صورة أصغر أو حاول لاحقاً.', imageError:'تعذّر نقل الصورة. تحقق من الاتصال وحاول مجدداً.', imageGone:'الصورة غير متاحة أو انتهت صلاحيتها. اطلب رمزاً جديداً من المرسل.', invalidCode:'أدخل رمز النص من ستة أحرف أو رمز الصورة من ثمانية عشر حرفاً.', one:'اختر صورة واحدة في كل مرة.'});
 const QR_MAX = 2953;
 const state = { lang: 'en', code: '', link: '', qr: '', note: '' };
@@ -75,6 +79,7 @@ function applyLang(lang) {
   root.lang = s.htmlLang;
   root.dir = s.dir;
   document.title = s.title;
+  $('sendlabel').textContent = s.send;
   $('text').placeholder = s.ph;
   $('getcode').textContent = s.getcode;
   $('getlink').textContent = s.getlink;
@@ -92,6 +97,8 @@ function applyLang(lang) {
   $('codehint').textContent=state.code.length===18?imageHint():s.codehint;
   fileNote(notice);
   $('incodelabel').textContent = s.havecode;
+  $('incode').placeholder = s.incode;
+  updateCodeHint($('incode').getAttribute('aria-invalid') === 'true');
   $('foot').textContent = s.foot;
   $('lang').textContent = s.lang;
   $('linkhint').textContent = state.note ? s[state.note] : '';
@@ -122,7 +129,12 @@ function status(msg) {
 function grow() {
   const el = $('text');
   el.style.height = 'auto';
-  el.style.height = el.scrollHeight + 'px';
+  el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px';
+}
+
+function updateCodeHint(invalid) {
+  $('incode').setAttribute('aria-invalid', String(invalid));
+  $('incodehint').textContent = invalid ? t().invalidCode : t().codeFormat;
 }
 
 function updateMeta() {
@@ -248,7 +260,14 @@ function resetReceived(){
 }
 async function openCode(raw,ticket=++viewVersion) {
   const code=(raw||'').toUpperCase().replace(/[-\s]/g,'');
-  if(![CODE_LEN,18].includes(code.length)||[...code].some(k=>!ALPHABET.includes(k))){fileNote('invalidCode');if($('write').hidden)status(t().invalidCode);return;}
+  if(![CODE_LEN,18].includes(code.length)||[...code].some(k=>!ALPHABET.includes(k))){
+    if ($('write').hidden) status(t().invalidCode);
+    else {
+      updateCodeHint(true);
+      $('incode').focus();
+    }
+    return;
+  }
   resetReceived();status(code.length===18?t().receiving:t().getting);
   try{
     const photo=code.length===18, result=photo?await getImage(code):await get(code);
@@ -314,6 +333,7 @@ async function boot() {
     openCode($('incode').value);
   });
   $('incode').addEventListener('input', () => {
+    if ($('incode').getAttribute('aria-invalid') === 'true') updateCodeHint(false);
     $('incode').value = $('incode').value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 18);
   });
 
@@ -346,7 +366,7 @@ async function route() {
   } catch (e) {}
   grow();
   updateMeta();
-  $('text').focus();
+  if (matchMedia('(pointer: fine)').matches) $('text').focus();
 }
 
 boot();

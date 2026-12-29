@@ -2,7 +2,7 @@
    The relay is never cached: every code must be a live request. */
 
 // BEGIN GENERATED STATIC SHELL
-const CACHE = 'wasl-v3-shell-b26ed86dd5c4bd9b';
+const CACHE = 'wasl-v3-shell-5ebe1dcd2831aac2';
 const SHELL_ASSETS = [
   "wasl.css",
   "wasl.js",
@@ -14,8 +14,8 @@ const SHELL_ASSETS = [
   "icons/icon-192.png"
 ];
 const ASSET_HASHES = {
-  "wasl.css": "076a0f370e6604a10d6dedcc2434f83f62a078b3c2c1f2a59507d582edfd24a0",
-  "wasl.js": "b1fd3b7815d22e5a2d6379362c22e892dddbf574c43cc76b14ee2ce60d714410",
+  "wasl.css": "622d9a2e3c0c7a89cdb5f2eca3856476fc9d01bbbca79afaaeab0569bac7f6e4",
+  "wasl.js": "27120960041fef73cf2e3172461e2983ddc7a137ac93ca4b4bc6f728664165bb",
   "codec.js": "7906fabce65407516b714ee33e3a0e50e4235c1ae0ac43287d9623d5674e19d5",
   "relay.js": "06b1f86c3c7a0d6e869900647b60776754a9732c112ecbc903862513f7a765a4",
   "attachments.js": "85e67136799f9b87f83503cdd54371c4c14b243d3a7639ccd4540b51e680917e",
