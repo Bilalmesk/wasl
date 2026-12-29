@@ -1,8 +1,8 @@
 # wasl · وصل
 
-**A code that carries the text between two devices.**
+**Send text, links, or an image between two devices.**
 
-Type or paste on one device, get six characters, type them on the other device. No account, nothing to install, no app to pair.
+Type or paste on one device, get a transfer code, type them on the other device. No account, nothing to install, no app to pair.
 
 **[Open wasl](https://bilalmesk.github.io/wasl/)**
 
@@ -13,13 +13,21 @@ Type or paste on one device, get six characters, type them on the other device. 
 **Phone to PC, or PC to phone:**
 1. Type or paste the thing on the first device.
 2. Press **Get a code**. Six characters appear, like `RGJY9C`.
-3. Type those six on the other device and press **Open**. The text is there, with one button: **Copy text**.
+3. Type those six on the other device and press **Open**. The text is there, with **Copy text**. Web links are clickable but never opened automatically; spaces, newlines and Arabic text are preserved.
 
 **PC to phone with no typing at all:** press **QR** next to the code, point the phone camera at the screen, the page opens with the text already there.
 
 ![the other device](docs/screenshot-read.png)
 
-The code works for 12 hours, then it is gone from the relay.
+The text code works for 12 hours, then it is gone from the relay.
+
+## Share an image
+
+1. Tap **Add image**, paste a screenshot, or drop one PNG, JPEG, GIF, or WebP (up to **2 MiB**). The preview stays on your device until you ask to share. Add an optional plain-text caption or link (up to 16 KiB).
+2. Press **Get a code**. On the other device enter the **18-character image code**, or scan its QR. **Link** gives a short, relay-backed link you can copy instead; it is not a permanent image link.
+3. The receiver sees the picture in place, can follow a caption link, or press **Download image** for the original bytes. There is no resizing or automatic metadata stripping. A camera photo can contain location metadata: remove that before sharing if appropriate.
+
+Wasl encrypts the original image, filename, caption, and expiry using the browser's Web Crypto API. Only opaque encrypted bytes and a separate derived topic identifier go to the existing relay. Image links carry the code in their fragment. Anyone holding the code or link can open the image; copying it into another app discloses it to that app. Relays can see traffic metadata, including time and size. An image is available for **at most 3 hours**, possibly less under the relay's file policy, not the 12 hours used for legacy text codes. Expires means Wasl no longer offers the download; it cannot erase copies a recipient saved. If the relay refuses an image, nothing is substituted with a plaintext URL. No external URL in received text is fetched for a preview.
 
 ## On the phone
 
@@ -32,7 +40,7 @@ The things people need to move between their own devices are usually long URLs, 
 ## How it works
 
 1. The page compresses the text (`deflate-raw`) and encrypts it with AES-GCM. The key is derived from the code itself: PBKDF2-SHA256, 310,000 rounds.
-2. The ciphertext is published to a public [ntfy](https://ntfy.sh) instance under a topic named after the code.
+2. The ciphertext is published to a public [ntfy](https://ntfy.sh) instance under a topic named after the text code (image transfers use a separate derived topic).
 3. The other device polls the same topic, decrypts, and shows the text.
 4. The relay drops it after 12 hours. Nothing else is stored anywhere.
 
@@ -40,11 +48,9 @@ Everything runs in the page. There is no build step and no backend of its own.
 
 ## What the encryption does and does not protect
 
-**It protects** the text from the relay and from anyone reading the relay's traffic. They hold ciphertext and nothing else.
+Legacy six-character text codes encrypt the body, but the topic includes the same code used to unlock it. The relay operator can therefore read a legacy text transfer. Use direct fragment links for text you do not want stored on the relay, and share any link only with the intended recipient. Direct fragment links encode content; they are not password-protected.
 
-**It does not protect** against someone who has the code. The code is the key. Share it the way you would share the text itself.
-
-Someone who has the ciphertext and guesses the code can also attack it offline. That is the reason for the length below.
+Image transfers are separate: an 18-character random code is never used as the public topic. Wasl uses PBKDF2-SHA256 with an image-specific salt and derives separate key and address material, then encrypts with AES-GCM and a fresh IV. Neither original filenames nor image bytes are sent in the clear.
 
 ## The code
 
@@ -66,7 +72,7 @@ No `0` `O`, no `1` `I` `L`, no `5` `S`, no `B` `8`. Read out loud and typed back
 
 ## Link mode and QR
 
-No relay at all: the text rides inside the link's fragment, compressed. Nothing is sent anywhere, and the link works forever. The cost is length.
+For **text** there is no relay at all: the text rides inside the link's fragment, compressed. Nothing is sent anywhere, and the link works forever. The cost is length.
 
 | text | link |
 | --- | --- |
@@ -88,7 +94,7 @@ npx wrangler kv namespace create WASL     # paste the id into wrangler.toml
 npx wrangler deploy
 ```
 
-Then set `WORKER` in `relay.js` to the URL it prints and push. Codes then live in your own KV for 12 hours and nowhere else.
+Then set `WORKER` in `relay.js` to the URL it prints and push. Text codes then live in your own KV for 12 hours; encrypted images use a separate binary route and a 3-hour expiration. Upgrade the Worker before enabling it for images; Wasl will not silently use a public relay when a private Worker is configured.
 
 ## Running it
 
@@ -123,6 +129,8 @@ node test/relay-roundtrip.mjs   # live round trip through the relay
 الرمز يعمل 12 ساعة ثم يزول. النص مشفّر في الوسيط، ومفتاحه هو الرمز نفسه: من عنده الرمز عنده النص.
 
 للواجهة العربية اضغط «العربية» في الأعلى، أو افتح الصفحة من جهاز لغته العربية.
+
+للصور اضغط «إضافة صورة» أو ألصق لقطة شاشة، ثم «أنشئ رمزاً». رمز الصورة من ١٨ حرفاً، ويمكن مسح رمز QR بدلاً من كتابته. على الجهاز الآخر تظهر الصورة والنص المرافق وروابطه، ويمكن تنزيل الصورة بصيغتها الأصلية.
 
 ## License
 
