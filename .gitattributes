@@ -1,0 +1,7 @@
+# Shell integrity metadata hashes the exact bytes served by the static host.
+index.html text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.webmanifest text eol=lf
+*.svg text eol=lf
+*.png -text
