@@ -1,7 +1,7 @@
 /* Keeps the shell on the device so opening it is instant and works offline.
    The relay is never cached: every code must be a live request. */
 
-const CACHE = 'wasl-v1';
+const CACHE = 'wasl-v2-images';
 const SHELL = [
   './',
   'index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   'wasl.js',
   'codec.js',
   'relay.js',
+  'attachments.js',
   'manifest.webmanifest',
   'icon.svg',
   'icons/icon-192.png',
@@ -23,7 +24,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => /^wasl-v[0-9]/.test(k) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -32,7 +33,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
+  if (url.origin !== location.origin || !url.href.startsWith(self.registration.scope)) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(

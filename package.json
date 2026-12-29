@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "description": "A code that carries the text between two devices.",
   "scripts": {
-    "test": "node test/run.mjs && node test/worker.mjs"
+    "test": "node test/run.mjs && node test/worker.mjs && node --test test/image-transfer.mjs",
+    "test:images:browser": "node test/image-browser.mjs"
   },
   "keywords": [
     "share",

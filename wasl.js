@@ -1,5 +1,6 @@
 import { encode, decode } from './codec.js';
 import { put, get, ALPHABET, CODE_LEN } from './relay.js';
+import { IMAGE_MAX, imageType, linkParts, putImage, getImage } from './attachments.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,7 +18,7 @@ const STR = {
     copied: 'Copied', open: 'Open', newtext: 'New', close: 'Close',
     codehint: 'Type this on the other device. It lasts 12 hours, then it is gone.',
     havecode: 'Have a code?', incode: 'Code',
-    foot: 'Nothing to install. No account. The relay never sees the text.',
+    foot: 'Nothing to install. No account. Share codes only with the intended recipient.',
     notfound: 'Nothing under that code. It may have expired, or a character is off.',
     relayfail: 'The relay did not answer. Try again.',
     relaydown: 'The relay did not answer, so this is a link instead.',
@@ -37,7 +38,7 @@ const STR = {
     copied: 'تم النسخ', open: 'افتح', newtext: 'نص جديد', close: 'إغلاق',
     codehint: 'اكتب هذا الرمز على الجهاز الآخر. يبقى 12 ساعة ثم يزول.',
     havecode: 'عندك رمز؟', incode: 'الرمز',
-    foot: 'لا شيء تثبّته، ولا حساب. الوسيط لا يرى النص.',
+    foot: 'لا شيء تثبّته، ولا حساب. شارك الرمز مع المستلِم المقصود فقط.',
     notfound: 'لا يوجد نص بهذا الرمز. ربما انتهت مدته أو في الرمز حرف خطأ.',
     relayfail: 'لم يستجب الوسيط. حاول مرة أخرى.',
     relaydown: 'لم يستجب الوسيط، فهذا رابط بدلاً من الرمز.',
@@ -50,8 +51,12 @@ const STR = {
   },
 };
 
+Object.assign(STR.en, {attach:'Add image', remove:'Remove image', tip:'PNG, JPEG, GIF or WebP · up to 2 MiB', download:'Download image', preparing:'Checking image…', sending:'Encrypting and sending…', receiving:'Opening image…', imageHint:'Type these 18 characters on your other device. The image expires within 3 hours.', size:'Choose one image up to 2 MiB.', type:'Choose a valid PNG, JPEG, GIF or WebP image.', captionSize:'Shorten the caption to 16 KiB or less.', quota:'The relay’s file or traffic limit was reached. Try a smaller image or try later.', imageError:'Image transfer failed. Check your connection and try again.', imageGone:'Image unavailable or expired. Ask the sender for a new code.', invalidCode:'Enter a 6-character text code or a 18-character image code.', one:'Choose just one image at a time.'});
+Object.assign(STR.ar, {attach:'إضافة صورة', remove:'إزالة الصورة', tip:'PNG أو JPEG أو GIF أو WebP · حتى ٢ ميبيبايت', download:'تنزيل الصورة', preparing:'جارٍ فحص الصورة…', sending:'جارٍ التشفير والإرسال…', receiving:'جارٍ فتح الصورة…', imageHint:'اكتب هذه الأحرف الثمانية عشر على الجهاز الآخر. تنتهي صلاحية الصورة خلال ثلاث ساعات.', size:'اختر صورة واحدة لا يتجاوز حجمها ٢ ميبيبايت.', type:'اختر صورة صالحة بصيغة PNG أو JPEG أو GIF أو WebP.', captionSize:'اختصر النص المرافق إلى ١٦ كيبيبايت أو أقل.', quota:'تم بلوغ حد حجم الملفات أو الاستخدام في الوسيط. جرّب صورة أصغر أو حاول لاحقاً.', imageError:'تعذّر نقل الصورة. تحقق من الاتصال وحاول مجدداً.', imageGone:'الصورة غير متاحة أو انتهت صلاحيتها. اطلب رمزاً جديداً من المرسل.', invalidCode:'أدخل رمز النص من ستة أحرف أو رمز الصورة من ثمانية عشر حرفاً.', one:'اختر صورة واحدة في كل مرة.'});
 const QR_MAX = 2953;
 const state = { lang: 'en', code: '', link: '', qr: '', note: '' };
+let imageExpiry=0, selected=null, previewURL='', receiveURL='', revision=0, pickVersion=0, viewVersion=0, busy=false, picking=false, notice='';
+function fileNote(key=''){ notice=key; $('file-notice').hidden=!key; $('file-notice').textContent=key?t()[key]:''; }
 const t = () => STR[state.lang];
 
 /* ---------- language ---------- */
@@ -82,7 +87,10 @@ function applyLang(lang) {
   $('qrclose').textContent = s.close;
   $('qr').textContent = s.qr;
   $('qrlink').textContent = s.qr;
-  $('codehint').textContent = s.codehint;
+  $('attach-image').textContent=s.attach; $('image-tip').textContent=s.tip;
+  $('remove-image').textContent=s.remove; $('download-image').textContent=s.download;
+  $('codehint').textContent=state.code.length===18?imageHint():s.codehint;
+  fileNote(notice);
   $('incodelabel').textContent = s.havecode;
   $('foot').textContent = s.foot;
   $('lang').textContent = s.lang;
@@ -120,8 +128,8 @@ function grow() {
 function updateMeta() {
   const n = $('text').value.length;
   $('meta').textContent = n ? t().meta(n) : '';
-  $('getcode').disabled = !n;
-  $('getlink').disabled = !n;
+  $('getcode').disabled = busy || picking || (!n && !selected);
+  $('getlink').disabled = $('getcode').disabled;
 }
 
 async function copyValue(value, btn, label) {
@@ -181,59 +189,86 @@ async function showQR(value) {
 
 /* ---------- actions ---------- */
 
-async function makeCode() {
-  const text = $('text').value;
-  if (!text) return;
-  $('getcode').disabled = true;
-  $('getcode').textContent = t().getting;
-  try {
-    const code = await put(text);
-    state.code = code;
-    state.qr = base() + '#c=' + code;
-    $('code').textContent = code;
-    $('codepanel').hidden = false;
-    $('linkpanel').hidden = true;
-    $('getcode').textContent = t().getcode;
-  } catch (e) {
-    // never a dead end: fall back to the link and say why in one line
-    await makeLink(e && e.code === 'TOO_LONG' ? 'toobig' : 'relaydown');
-    $('getcode').textContent = t().getcode;
-  } finally {
-    $('getcode').disabled = !$('text').value;
-  }
+function imageHint(){return t().imageHint+(imageExpiry?' ('+new Date(imageExpiry).toLocaleTimeString(state.lang,{hour:'2-digit',minute:'2-digit'})+')':'');}
+function invalidate() {
+  revision++; busy=false; state.code=''; state.link=''; state.qr=''; state.note='';
+  $('codepanel').hidden=true; $('linkpanel').hidden=true; $('getcode').textContent=t().getcode;
+  fileNote(); updateMeta();
 }
-
+function clearImage() {
+  pickVersion++; picking=false; selected=null; if(previewURL)URL.revokeObjectURL(previewURL); previewURL='';
+  $('image-preview').removeAttribute('src'); $('image-file').value=''; $('image-selection').hidden=true;
+  invalidate();
+}
+async function chooseImage(files){
+  clearImage(); if(!files?.length)return;
+  if(files.length!==1){fileNote('one');return;}
+  const file=files[0], ticket=pickVersion; picking=true;updateMeta();fileNote('preparing');
+  let url='';
+  try{
+    if(!file.size||file.size>IMAGE_MAX)throw Error('IMAGE_SIZE');
+    const bytes=new Uint8Array(await file.arrayBuffer()); const type=imageType(bytes);
+    url=URL.createObjectURL(new Blob([bytes],{type})); const probe=new Image();probe.src=url;await probe.decode();
+    if(ticket!==pickVersion)return;
+    selected={bytes,name:file.name};previewURL=url;url='';$('image-preview').src=previewURL;
+    $('image-name').textContent=file.name+' · '+Math.ceil(file.size/1024)+' KiB';$('image-selection').hidden=false;fileNote();
+  }catch(err){if(ticket===pickVersion)fileNote(err.message==='IMAGE_SIZE'?'size':'type');}
+  finally{if(url)URL.revokeObjectURL(url);if(ticket===pickVersion){picking=false;updateMeta();}}
+}
+async function makeCode(wantLink=false) {
+  const text=$('text').value, photo=selected, current=revision;
+  if(busy||picking||(!text&&!photo))return;
+  busy=true;updateMeta();$('getcode').textContent=t().getting;
+  try {
+    if(photo)fileNote('sending');
+    const code=(photo && imageExpiry>Date.now() && state.code) || (photo ? await putImage({...photo,caption:text},{onExpiry:until=>{if(current===revision)imageExpiry=until;}}) : await put(text));
+    if(current!==revision)return;
+    state.code=code;state.qr=base()+'#c='+code; $('code').value=photo?code.match(/.{6}/g).join(' '):code; $('code').classList.toggle('long-code',!!photo);
+    $('codehint').textContent=photo?imageHint():t().codehint; $('codepanel').hidden=wantLink;
+    $('linkpanel').hidden=!wantLink; if(wantLink){state.link=state.qr;$('link').value=state.link;$('linkhint').hidden=true;}
+    fileNote();
+  } catch(e) {
+    if(current!==revision)return;
+    if(photo){fileNote(e.message==='CAPTION_SIZE'?'captionSize':(e.message==='IMAGE_LIMIT'?'quota':'imageError'));}
+    else await makeLink(e.code==='TOO_LONG'?'toobig':'relaydown');
+  } finally {if(current===revision){busy=false;$('getcode').textContent=t().getcode;updateMeta();}}
+}
 async function makeLink(note) {
-  const text = $('text').value;
-  if (!text) return;
-  const link = base() + '#' + (await encode(text));
-  state.link = link;
-  state.qr = link;
-  state.note = note || '';
-  $('link').value = link;
-  $('linkhint').textContent = state.note ? t()[state.note] : '';
-  $('linkhint').hidden = !state.note;
-  $('linkpanel').hidden = false;
-  $('codepanel').hidden = true;
+  if(selected){await makeCode(true);return;}
+  const text=$('text').value, current=revision;if(!text)return;
+  const link=base()+'#'+(await encode(text));if(current!==revision)return;
+  state.link=link; state.qr=link;state.note=note||'';$('link').value=link;
+  $('linkhint').textContent=state.note?t()[state.note]:'';$('linkhint').hidden=!state.note;
+  $('linkpanel').hidden=false;$('codepanel').hidden=true;
 }
-
-async function openCode(raw) {
-  const code = (raw || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, CODE_LEN);
-  if (code.length !== CODE_LEN) return;
-  status(t().getting);
-  try {
-    const text = await get(code);
-    if (text === null) { status(t().notfound); return; }
-    showText(text);
-  } catch (e) {
-    status(t().relayfail);
-  }
+function resetReceived(){
+  if(receiveURL)URL.revokeObjectURL(receiveURL);receiveURL='';
+  $('received-image').removeAttribute('src');$('received-image').hidden=true;
+  $('download-image').removeAttribute('href');$('download-image').hidden=true;
 }
-
+async function openCode(raw,ticket=++viewVersion) {
+  const code=(raw||'').toUpperCase().replace(/[-\s]/g,'');
+  if(![CODE_LEN,18].includes(code.length)||[...code].some(k=>!ALPHABET.includes(k))){fileNote('invalidCode');if($('write').hidden)status(t().invalidCode);return;}
+  resetReceived();status(code.length===18?t().receiving:t().getting);
+  try{
+    const photo=code.length===18, result=photo?await getImage(code):await get(code);
+    if(ticket!==viewVersion)return;
+    if(result===null){status(photo?t().imageGone:t().notfound);return;}
+    if(photo){
+      receiveURL=URL.createObjectURL(new Blob([result.bytes],{type:result.type}));
+      const image=$('received-image');image.src=receiveURL;await image.decode();
+      if(ticket!==viewVersion)return;
+      image.hidden=false;const save=$('download-image');save.href=receiveURL;save.download=result.name;save.hidden=false;
+      showText(result.caption);
+    }else showText(result);
+  }catch{if(ticket===viewVersion){resetReceived();status(code.length===18?t().imageGone:t().relayfail);}}
+}
 function showText(text) {
-  $('payload').textContent = text;
-  show('read');
-  window.scrollTo(0, 0);
+  const payload=$('payload');payload.replaceChildren();
+  for(const p of linkParts(text)){if(!p.href){payload.append(document.createTextNode(p.text));continue;}
+    const link=document.createElement('a');link.textContent=p.text;link.href=p.href;link.target='_blank';link.rel='noopener noreferrer';link.dir='ltr';payload.append(link);}
+  payload.hidden=!text;$('copytext').hidden=!text;
+  show('read');window.scrollTo(0,0);
 }
 
 /* ---------- reading a link ---------- */
@@ -257,10 +292,16 @@ async function boot() {
   $('text').addEventListener('input', () => {
     try { localStorage.setItem('wasl.draft', $('text').value); } catch (e) {}
     grow();
-    updateMeta();
+    invalidate();
   });
-  $('getcode').addEventListener('click', makeCode);
-  $('getlink').addEventListener('click', makeLink);
+  $('attach-image').addEventListener('click', ()=>$('image-file').click());
+  $('image-file').addEventListener('change',ev=>chooseImage(Array.from(ev.target.files)));
+  $('remove-image').addEventListener('click',clearImage);
+  $('write').addEventListener('paste', ev=>{const files=Array.from(ev.clipboardData?.files||[]);if(files.length){ev.preventDefault();chooseImage(files);}});
+  $('write').addEventListener('dragover',ev=>{if(ev.dataTransfer.types.includes('Files'))ev.preventDefault();});
+  $('write').addEventListener('drop',ev=>{if(ev.dataTransfer.files.length){ev.preventDefault();chooseImage(Array.from(ev.dataTransfer.files));}});
+  $('getcode').addEventListener('click', ()=>makeCode());
+  $('getlink').addEventListener('click', ()=>makeLink());
   $('copycode').addEventListener('click', () => copyValue(state.code, $('copycode'), t().copycode));
   $('copylink').addEventListener('click', () => copyValue(state.link, $('copylink'), t().copylink));
   $('qr').addEventListener('click', () => showQR(state.qr));
@@ -273,7 +314,7 @@ async function boot() {
     openCode($('incode').value);
   });
   $('incode').addEventListener('input', () => {
-    $('incode').value = $('incode').value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, CODE_LEN);
+    $('incode').value = $('incode').value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 18);
   });
 
   // a pasted link only changes the hash, so the page must react to that too
@@ -282,12 +323,14 @@ async function boot() {
 }
 
 async function route() {
+  const ticket=++viewVersion; resetReceived();
   const target = readTarget();
-  if (target && target.code) { openCode(target.code); return; }
+  if (target && target.code) { openCode(target.code,ticket); return; }
   if (target && target.payload) {
     try {
-      showText(await decode(target.payload));
+      const text=await decode(target.payload); if(ticket===viewVersion)showText(text);
     } catch (e) {
+      if(ticket!==viewVersion)return;
       $('statusmsg').textContent = t().broken;
       $('rawpayload').textContent = target.payload;
       $('rawpayload').hidden = false;

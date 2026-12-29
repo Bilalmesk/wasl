@@ -30,6 +30,17 @@
 
   <section id="write" hidden>
     <textarea id="text" dir="auto" autofocus spellcheck="false" placeholder=""></textarea>
+    <div class="image-tools">
+      <button id="attach-image" class="ghost" type="button"></button>
+      <input id="image-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+      <span id="image-tip" class="hint"></span>
+    </div>
+    <div id="image-selection" hidden>
+      <img id="image-preview" alt="">
+      <span id="image-name" dir="auto"></span>
+      <button id="remove-image" class="ghost small" type="button"></button>
+    </div>
+    <p id="file-notice" class="hint" role="status" hidden></p>
     <div class="row">
       <button id="getcode" class="primary" type="button"></button>
       <button id="getlink" class="ghost" type="button"></button>
@@ -61,15 +72,17 @@
     <div class="enter">
       <label for="incode" id="incodelabel"></label>
       <form id="codeform" autocomplete="off">
-        <input id="incode" dir="ltr" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="6" aria-label="Code">
+        <input id="incode" dir="ltr" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="24" aria-label="Code">
         <button class="ghost" type="submit" id="openbtn"></button>
       </form>
     </div>
   </section>
 
   <section id="read" hidden>
+    <img id="received-image" alt="" hidden>
     <pre id="payload" dir="auto" tabindex="0"></pre>
     <div class="readbar">
+      <a id="download-image" class="primary" hidden></a>
       <button id="copytext" class="primary" type="button"></button>
       <a id="new" class="ghost" href="./"></a>
     </div>
