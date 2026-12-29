@@ -132,6 +132,10 @@ node test/relay-roundtrip.mjs   # live round trip through the relay
 
 للصور اضغط «إضافة صورة» أو ألصق لقطة شاشة، ثم «أنشئ رمزاً». رمز الصورة من ١٨ حرفاً، ويمكن مسح رمز QR بدلاً من كتابته. على الجهاز الآخر تظهر الصورة والنص المرافق وروابطه، ويمكن تنزيل الصورة بصيغتها الأصلية.
 
+## Development checks
+
+When changing the static app shell or its assets, run `npm run shell:hashes` and include the updated `sw.js` in the same commit. `npm test` verifies the static shell identities. `npm run test:shell:browser` runs the isolated service-worker and upgrade checks (set `CHROME` to your Chromium executable if needed).
+
 ## License
 
 MIT, Bilal Meskine.
